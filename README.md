@@ -102,6 +102,10 @@ the versions by hand. See [`CLAUDE.md`](CLAUDE.md) for the project rules.
   [emonhub](https://github.com/openenergymonitor/emonhub) Samsung interfacer:
   read for reference (registers used in the field), no code copied.
 
+- Cover: the Samsung wordmark from
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Samsung_wordmark.svg)
+  (public domain: simple geometric logo), shown in white.
+
 ## Disclaimer
 
 This project is not affiliated with, endorsed or sponsored by Samsung.

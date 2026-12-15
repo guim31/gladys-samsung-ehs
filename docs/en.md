@@ -1,61 +1,157 @@
-# Demo Devices Template
+# Samsung EHS
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Samsung EHS air-to-water heat pumps (Mono, Split, ClimateHub) in Gladys,
+through the Samsung **MIM-B19N** Modbus interface module, read and controlled
+on your local network.
+
+> **Developed without the hardware: feedback welcome.** The integration
+> follows the register table of the MIM-B19N installation manual and was
+> tested against a simulated module loaded with that table, not against a
+> real heat pump. Tell us on the Gladys forum how it behaves with yours.
 
 ## What you get
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+- **Samsung EHS heat pump** device: operating mode (off, heating, cooling,
+  auto), room setpoint, flow setpoint, room, outdoor, flow and return
+  temperatures, compressor, defrost, backup heater, fault and fault code,
+  quiet mode, away mode, and zone 2 if you use it.
+- **Samsung EHS hot water** device: on/off, mode (eco, standard, power),
+  setpoint, temperature, heating in progress, forced heating, tank immersion
+  heater.
+- A dashboard widget, a scene trigger on faults and a scene action for the
+  flow setpoint.
+
+## Requirements
+
+- A Samsung EHS heat pump with a **MIM-B19N** module (sold by Samsung,
+  installed in the outdoor unit or near the hydro unit, wired to the F1/F2
+  bus by your installer).
+- An **RS-485 to TCP gateway** on your network (Elfin EW11, Waveshare
+  RS485 to ETH, USR-TCP232…), wired to the RS-485 terminals of the module.
+- Gladys 5.2.0 or later.
+
+### Wiring
+
+Connect the A/B (D+/D-) terminals of the gateway to the RS-485 terminals of
+the MIM-B19N, A to A and B to B, with a twisted pair. If nothing answers, swap
+A and B: it does no harm.
+
+### Gateway settings
+
+Set the serial port of the gateway to **9600 bauds, 8 data bits, even
+parity, 1 stop bit** (8E1), as the module requires. Then either:
+
+- **Modbus TCP** mode ("Modbus TCP to RTU" conversion, port 502 most of the
+  time): choose "Modbus TCP" in Gladys;
+- or **transparent** mode (the bytes are forwarded as they are): choose "RTU
+  over TCP".
+
+Give the gateway a fixed IP address in your router.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+1. **Gateway address** and **port**: those of the RS-485 to TCP gateway.
+2. **Gateway mode**: Modbus TCP or RTU over TCP, as set on the gateway.
+3. **Module address**: the Modbus address set by the DIP switches and the
+   rotary switch of the MIM-B19N (1 to 247; 1 if unsure).
+4. **Indoor unit number**: 0 for a single heat pump.
+5. **Zone 2 is used**: adds zone 2 to the heat pump device.
+6. **Refresh interval**: 30 seconds by default (10 to 600).
+7. **Allow control from Gladys**: on by default; off, everything is read
+   only.
+8. **Highest flow setpoint**: the most the scene action may set, 45 °C by
+   default. Keep 45 °C or less with an underfloor heating.
+9. Save, then click **Test the connection**, and add the two devices from
+   the **Discovery** tab.
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+## Devices
+
+The names of the features follow the **language** of the configuration and
+are fixed once the devices are added.
+
+### Heat pump
+
+| Feature                   | What it is                                                 |
+| ------------------------- | ---------------------------------------------------------- |
+| Operating mode            | Off, heating, cooling or auto (on/off and mode together)   |
+| Room setpoint             | Room temperature setpoint of zone 1, 16 to 30 °C           |
+| Flow setpoint             | Water-out setpoint of zone 1 (shown, see below)            |
+| Room, outdoor temperature | Room sensor of the controller, outdoor unit sensor         |
+| Flow, return temperature  | Water leaving and coming back to the heat pump             |
+| Compressor                | Running or not                                             |
+| Defrost, backup heater    | Defrost cycle, electric backup heater of the hydro unit    |
+| Fault, fault code         | A fault reported by the indoor or outdoor unit, its E code |
+| Quiet mode, away mode     | The two modes of the Samsung controller                    |
+| Zone 2 (option)           | On/off, room setpoint and flow setpoint of zone 2          |
+
+### Hot water
+
+| Feature               | What it is                                                   |
+| --------------------- | ------------------------------------------------------------ |
+| Hot water             | Hot water production on or off                               |
+| Hot water mode        | Eco, Standard (shown as Auto), Power (shown as Boost)        |
+| Hot water setpoint    | 30 to 70 °C                                                  |
+| Hot water temperature | Temperature of the tank                                      |
+| Hot water heating     | The 3-way valve sends the heat to the tank, and it heats     |
+| Forced heating        | Samsung "Force" mode: heat the tank now, then back to normal |
+| Tank immersion heater | The booster heater of the tank                               |
+
+## Control and safety
+
+- Every value written is checked against the bounds of the Samsung manual
+  before it is sent, then **confirmed by reading it back**. A value the heat
+  pump does not take is reported as an error and **never sent again**.
+- A value the heat pump already has is not sent at all, and more than 20
+  commands in 10 minutes are refused (a scene loop is stopped there).
+- **Cooling** is only switched on from the Samsung controller: it could
+  cause condensation on an underfloor heating.
+- The **flow setpoints** are never a dashboard control or a thermostat a
+  voice assistant could reach: they only change through the scene action,
+  within the highest flow setpoint you set.
 
 ## Actions
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+**Test the connection** reads the module and says which unit it found and
+whether it is ready.
 
 ## Scenes
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
-
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+- Trigger **Heat pump fault**: a new fault code appears. Variables: the code
+  (E101…), the unit at fault, the name of the heat pump.
+- Action **Set the flow setpoint**: zone 1 or 2, temperature in °C, bounded
+  by the manual (15 to 65 °C in heating, 5 to 25 °C in cooling) and by the
+  highest flow setpoint of the settings. Its output is the setpoint applied.
+- The other values (mode, setpoints, quiet mode, hot water…) are device
+  features: use the usual "Control a device" and "Device state" blocks.
 
 ## Dashboard
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+The **Samsung EHS heat pump** widget shows the outdoor, flow, return and hot
+water temperatures as live tiles, then the mode, the compressor frequency,
+the position of the 3-way valve, the water flow, defrost, backup heater and
+faults. Its **Force hot water** button can be hidden in its settings.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **The module does not answer**: check the address and port of the gateway,
+  its serial settings (9600 8E1), the module address, and swap A and B.
+- **The indoor unit is not ready**: the module tracks the units for a few
+  minutes after it is powered; then check the indoor unit number.
+- **Outdoor temperature or zone 2 missing**: some modules refuse the
+  additional registers (table 3 of the manual); the logs say so.
+- **A command is not confirmed**: the heat pump refused it (installer
+  settings, current mode). Nothing is sent again.
+- `node scripts/probe.mjs --host <gateway>` (from the repository) reads the
+  module from a computer, without writing anything.
+
+## Limits
+
+- The additional registers are mapped by the integration at addresses 6000
+  and 7000 on every connection: another Modbus master writing a different
+  mapping to the same module would conflict with it.
+- No water law (heating curve) setting, no schedule: they stay on the Samsung
+  controller.
+- The MIM-B19N answers in its own time: a command takes a few seconds to be
+  confirmed.
+- Samsung EHS is a trademark of Samsung. This integration is not affiliated
+  with Samsung.

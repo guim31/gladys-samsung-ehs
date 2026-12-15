@@ -30,6 +30,13 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing under `/data` and holds no secret: its
+configuration (gateway address, port, module address) is kept by Gladys. It
+talks Modbus, which has no authentication, to one RS-485 to TCP gateway of the
+local network, and can send commands to the heat pump (mode, setpoints, hot
+water) when control is allowed in its settings. Keep the gateway on a trusted
+network: anything that reaches it can control the heat pump without Gladys.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+the gateway, the MIM-B19N module and the heat pump.

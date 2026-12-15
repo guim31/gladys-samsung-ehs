@@ -5,23 +5,27 @@ contributors.
 
 ## What this is
 
-A Gladys Assistant **external integration**: a Node.js service (Node 22+, ESM,
-no build step) that runs in its own sandboxed Docker container and talks to
-Gladys through
+A Gladys Assistant **external integration** for **Samsung EHS heat pumps**
+through the Samsung **MIM-B19N** Modbus interface module and an RS-485 to TCP
+gateway: a Node.js service (Node 22+, ESM, no build step) that runs in its own
+sandboxed Docker container and talks to Gladys through
 [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js),
-its only runtime dependency. It started from the official JavaScript template.
+its only runtime dependency (the Modbus client is in `src/modbus/`). It
+started from the official JavaScript template.
 
 ## Commands
 
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/hub.test.js              # one file
+node --test --test-name-pattern "fault"   # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
 npx github:GladysAssistant/integration-store .   # store admission checks
+node scripts/simulator.mjs --port 5020    # a simulated MIM-B19N on the network
+node scripts/probe.mjs --host <ip> [--map]   # reads a real module
 ```
 
 The CI (`.github/workflows/ci.yml`) runs `format:check`, `lint` and `test` on
@@ -31,16 +35,24 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only (src/app.js registers every handler)
+src/app.js                        handlers: config, scan, setValue, action, scene action, widget
+src/hub.js                        the heat pump: read cycle, states, statuses, fault trigger, commands
+src/poller.js                     the container's own reading timer (should_poll: false)
+src/ehs.js                        the MIM-B19N client: mapping (table 3), reads, writes read back
+src/registers.js                  the register table of the manual, decoding, bounds
+src/devices.js                    the two Gladys devices and the states of a read (pure)
+src/widgets.js                    the "heat_pump" dashboard widget
+src/texts.js, src/i18n.js         every text, in en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+src/modbus/                       Modbus TCP / RTU over TCP client (from gladys-modbus)
+gladys-assistant-integration.json manifest: name, config_schema, actions, scenes, widget...
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (same sections)
+scripts/probe.mjs                 reads a real module (writes nothing without --map)
+scripts/simulator.mjs             the simulated module of the tests, on the network
+test/helpers/fakeMim.js           the simulated MIM-B19N (tables 2 and 3, delayed commands)
+test/helpers/fakeModbus.js        a fake Modbus TCP / RTU-over-TCP server, written independently
+test/                             node --test, SDK fake Gladys + simulated module over real TCP
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,8 +90,10 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** exists in English, French, German ("du") and Spanish
+  ("usted"): action messages, statuses, feature names, widget texts, manifest
+  texts, and `docs/en.md`, `fr.md`, `de.md`, `es.md` with the same sections.
+  `test/i18n.test.js` checks it.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +273,33 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Intégration Samsung EHS / MIM-B19N (pièges et choix, 15/12/2026)
+
+- **Source** : manuel d'installation du MIM-B19N(T), DB68-07538A (la version -02, scannée, est dans
+  `ZimKev/MIM-B19n_Modbus` ; la -00 en texte dans `glynhudson/samsung-modbus-mim-b19n`). Adresses en
+  **PDU** = « Register No. » du manuel moins 1. Liaison : RTU 9600 8E1, FC 3, 4, 6, 16 seulement.
+- **Bloc par unité intérieure** à `50 + 50 × index` : 0 état de communication (bits 0-2 = 7 : prête,
+  sinon ne rien publier ni écrire), 1 type (octet bas 115-117 = EHS), 2 marche, 3 mode (0 auto, 1 froid,
+  4 chaud), 8/9 consigne et température ambiantes, 13 défaut intérieur, 15/16 eau entrée/sortie,
+  18 consigne de départ, 22-25 ECS (marche, mode 0 éco 1 standard 2 puissance 3 force, consigne,
+  température), 28 silence, 29 absence. Températures ×10 signées, valides de -41 à 100 °C.
+- **Registres supplémentaires (tableau 3)** : écrire les numéros de message NASA en FC 16, d'un seul
+  bloc, à 6000 (extérieur : apparaissent à partir de 4) et 7000 (intérieur : à partir de l'offset 32).
+  Ordre retenu = celui du tableau 3 : `0x8238, 0x8204` (fréquence compresseur, température extérieure)
+  et `0x411E, 0x42D7, 0x42D6, 0x4087, 0x406C, 0x42E9, 0x42F1, 0x4067`. Le module les oublie à son
+  redémarrage : réécrits à chaque connexion TCP et quand l'unité redevient prête ; valeurs à 0 juste
+  après, ignorées 20 s. Un module qui refuse (exception) : valeurs mappées jamais publiées.
+- **Écriture** : écrire un registre de commande envoie un ordre à la PAC, et le registre ne change que
+  quand elle le confirme. Relecture une fois par seconde pendant 15 s ; pas confirmé = erreur, jamais
+  renvoyé. Pas d'écriture si la valeur est déjà là. Budget : 20 commandes par 10 minutes.
+- **Sécurité chauffe** : consignes de départ jamais en fonctionnalité pilotable (plancher chauffant),
+  seulement par l'action de scène bornée par `max_water_setpoint` (45 °C par défaut) ; le passage en
+  rafraîchissement est refusé (condensation). Consignes ambiantes en `thermostat/target-temperature`
+  16-30 °C (18-30 en froid), ECS 30-70 °C.
+- **Types Gladys** : `thermostat/mode` (0 arrêt, 1 chauffage, 2 froid, 3 auto = registres marche +
+  mode), catégorie `water-heater` (publiée en 5.2.0, d'où `gladys_version >=5.2.0`) : Standard → auto
+  (1), Éco → eco (2), Puissance → boost (3), Force → fonctionnalité `boost`. Pas d'unité Hz ni L/min :
+  fréquence du compresseur et débit d'eau seulement dans le widget.
+- **Lecture** : l'adresse 3 (buzzer) est en écriture seule, jamais couverte par une lecture groupée ;
+  le bloc intérieur 0-39 se lit d'une traite (toutes les adresses sont définies dans le manuel).

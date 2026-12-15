@@ -1,177 +1,506 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Samsung EHS",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Samsung EHS heat pumps over Modbus (MIM-B19N): temperatures, modes, setpoints, hot water, faults.",
+    "fr": "PAC Samsung EHS en Modbus (MIM-B19N) : températures, modes, consignes, eau chaude, défauts.",
+    "de": "Samsung-EHS-Wärmepumpen über Modbus (MIM-B19N): Temperaturen, Modi, Sollwerte, Warmwasser.",
+    "es": "Bombas de calor Samsung EHS por Modbus (MIM-B19N): temperaturas, modos, consignas, agua caliente."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
-  "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "docker_image": "ghcr.io/guim31/gladys-samsung-ehs:1.0.0",
+  "gladys_version": ">=5.2.0",
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-samsung-ehs/main/cover.png",
+  "categories": ["climate"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Connect the MIM-B19N module",
+        "fr": "Connecter le module MIM-B19N",
+        "de": "Das MIM-B19N-Modul verbinden",
+        "es": "Conectar el módulo MIM-B19N"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The Samsung MIM-B19N Modbus interface module speaks Modbus RTU over RS-485 (9600 bauds, 8 data bits, even parity, 1 stop bit). Gladys reaches it through an RS-485 to TCP gateway (Elfin EW11, Waveshare, USR...): enter the address of that gateway. The documentation explains the wiring and the settings.",
+        "fr": "Le module d'interface Modbus Samsung MIM-B19N parle Modbus RTU sur RS-485 (9600 bauds, 8 bits, parité paire, 1 bit de stop). Gladys le joint par une passerelle RS-485 / TCP (Elfin EW11, Waveshare, USR…) : saisissez l'adresse de cette passerelle. La documentation détaille le câblage et les réglages.",
+        "de": "Das Samsung-Modbus-Schnittstellenmodul MIM-B19N spricht Modbus RTU über RS-485 (9600 Baud, 8 Datenbits, gerade Parität, 1 Stoppbit). Gladys erreicht es über ein RS-485/TCP-Gateway (Elfin EW11, Waveshare, USR…): Gib die Adresse dieses Gateways ein. Die Dokumentation erklärt Verkabelung und Einstellungen.",
+        "es": "El módulo de interfaz Modbus Samsung MIM-B19N habla Modbus RTU por RS-485 (9600 baudios, 8 bits, paridad par, 1 bit de parada). Gladys lo alcanza mediante una pasarela RS-485 / TCP (Elfin EW11, Waveshare, USR…): introduzca la dirección de esa pasarela. La documentación detalla el cableado y los ajustes."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://www.samsung.com/uk/support/model/MIM-B19N/",
+          "label": {
+            "en": "MIM-B19N support page",
+            "fr": "Page d'assistance du MIM-B19N",
+            "de": "Support-Seite des MIM-B19N",
+            "es": "Página de asistencia del MIM-B19N"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "host",
+      "type": "string",
+      "label": {
+        "en": "Gateway address",
+        "fr": "Adresse de la passerelle",
+        "de": "Gateway-Adresse",
+        "es": "Dirección de la pasarela"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "IP address or host name of the RS-485 to TCP gateway.",
+        "fr": "Adresse IP ou nom d'hôte de la passerelle RS-485 / TCP.",
+        "de": "IP-Adresse oder Hostname des RS-485/TCP-Gateways.",
+        "es": "Dirección IP o nombre de host de la pasarela RS-485 / TCP."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.50",
+        "fr": "ex. 192.168.1.50",
+        "de": "z. B. 192.168.1.50",
+        "es": "p. ej. 192.168.1.50"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
+      "key": "port",
       "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "label": {
+        "en": "Port",
+        "fr": "Port",
+        "de": "Port",
+        "es": "Puerto"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "description": {
+        "en": "TCP port of the gateway, 502 for Modbus TCP most of the time.",
+        "fr": "Port TCP de la passerelle, 502 en Modbus TCP la plupart du temps.",
+        "de": "TCP-Port des Gateways, meist 502 für Modbus TCP.",
+        "es": "Puerto TCP de la pasarela, 502 en Modbus TCP casi siempre."
+      },
       "required": false,
-      "default": "celsius",
+      "default": 502,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "framing",
+      "type": "select",
+      "label": {
+        "en": "Gateway mode",
+        "fr": "Mode de la passerelle",
+        "de": "Gateway-Modus",
+        "es": "Modo de la pasarela"
+      },
+      "description": {
+        "en": "Modbus TCP if the gateway converts the protocol (\"Modbus TCP to RTU\"), RTU over TCP if it forwards the bytes as they are (\"transparent\").",
+        "fr": "Modbus TCP si la passerelle convertit le protocole (« Modbus TCP vers RTU »), RTU sur TCP si elle transmet les octets tels quels (« transparent »).",
+        "de": "Modbus TCP, wenn das Gateway das Protokoll umsetzt („Modbus TCP zu RTU“), RTU über TCP, wenn es die Bytes unverändert weiterreicht („transparent“).",
+        "es": "Modbus TCP si la pasarela convierte el protocolo («Modbus TCP a RTU»), RTU sobre TCP si reenvía los bytes tal cual («transparente»)."
+      },
+      "required": false,
+      "default": "tcp",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "tcp",
+          "label": {
+            "en": "Modbus TCP",
+            "fr": "Modbus TCP",
+            "de": "Modbus TCP",
+            "es": "Modbus TCP"
+          }
+        },
+        {
+          "value": "rtu_over_tcp",
+          "label": {
+            "en": "RTU over TCP (transparent)",
+            "fr": "RTU sur TCP (transparent)",
+            "de": "RTU über TCP (transparent)",
+            "es": "RTU sobre TCP (transparente)"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
+      "key": "unit_id",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Module address (unit id)",
+        "fr": "Adresse du module (identifiant d'esclave)",
+        "de": "Moduladresse (Unit-ID)",
+        "es": "Dirección del módulo (identificador de esclavo)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "The Modbus address set with the DIP and rotary switches of the MIM-B19N (1 to 247).",
+        "fr": "L'adresse Modbus réglée par les interrupteurs DIP et la molette du MIM-B19N (1 à 247).",
+        "de": "Die Modbus-Adresse, eingestellt mit den DIP- und Drehschaltern des MIM-B19N (1 bis 247).",
+        "es": "La dirección Modbus fijada con los interruptores DIP y el selector giratorio del MIM-B19N (1 a 247)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 1,
+      "min": 1,
+      "max": 247
+    },
+    {
+      "key": "indoor_unit",
+      "type": "number",
+      "label": {
+        "en": "Indoor unit number",
+        "fr": "Numéro d'unité intérieure",
+        "de": "Nummer der Inneneinheit",
+        "es": "Número de unidad interior"
+      },
+      "description": {
+        "en": "Address of the hydro unit on the Samsung bus, 0 for a single heat pump.",
+        "fr": "Adresse du module hydraulique sur le bus Samsung, 0 pour une seule PAC.",
+        "de": "Adresse der Hydroeinheit am Samsung-Bus, 0 bei einer einzigen Wärmepumpe.",
+        "es": "Dirección del módulo hidráulico en el bus Samsung, 0 para una sola bomba de calor."
+      },
+      "required": false,
+      "default": 0,
+      "min": 0,
+      "max": 47
+    },
+    {
+      "key": "zone2",
+      "type": "boolean",
+      "label": {
+        "en": "Zone 2 is used",
+        "fr": "La zone 2 est utilisée",
+        "de": "Zone 2 wird genutzt",
+        "es": "Se usa la zona 2"
+      },
+      "description": {
+        "en": "Adds zone 2 (on/off, room and flow setpoints) to the heat pump device.",
+        "fr": "Ajoute la zone 2 (marche/arrêt, consignes ambiante et de départ) à l'appareil PAC.",
+        "de": "Fügt dem Wärmepumpen-Gerät Zone 2 hinzu (Ein/Aus, Raum- und Vorlauf-Sollwert).",
+        "es": "Añade la zona 2 (encendido, consignas ambiente y de impulsión) al dispositivo bomba de calor."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "poll_interval",
+      "type": "number",
+      "label": {
+        "en": "Refresh interval (seconds)",
+        "fr": "Intervalle de rafraîchissement (secondes)",
+        "de": "Aktualisierungsintervall (Sekunden)",
+        "es": "Intervalo de actualización (segundos)"
+      },
+      "description": {
+        "en": "How often the module is read, 10 to 600 seconds.",
+        "fr": "Fréquence de lecture du module, de 10 à 600 secondes.",
+        "de": "Wie oft das Modul gelesen wird, 10 bis 600 Sekunden.",
+        "es": "Frecuencia de lectura del módulo, de 10 a 600 segundos."
+      },
+      "required": false,
+      "default": 30,
+      "min": 10,
+      "max": 600
+    },
+    {
+      "key": "allow_control",
+      "type": "boolean",
+      "label": {
+        "en": "Allow control from Gladys",
+        "fr": "Autoriser le pilotage depuis Gladys",
+        "de": "Steuerung aus Gladys erlauben",
+        "es": "Permitir el control desde Gladys"
+      },
+      "description": {
+        "en": "Off: everything is read only. On: mode, room setpoints, quiet and away modes, hot water can be changed, within the bounds of the Samsung manual.",
+        "fr": "Désactivé : tout est en lecture seule. Activé : mode, consignes ambiantes, modes silencieux et absence, eau chaude se modifient, dans les bornes du manuel Samsung.",
+        "de": "Aus: Alles wird nur gelesen. An: Modus, Raum-Sollwerte, Flüster- und Abwesenheitsmodus und Warmwasser lassen sich ändern, in den Grenzen des Samsung-Handbuchs.",
+        "es": "Desactivado: todo es de solo lectura. Activado: modo, consignas ambiente, modos silencioso y ausente y agua caliente se pueden cambiar, dentro de los límites del manual Samsung."
+      },
+      "required": false,
+      "default": true
+    },
+    {
+      "key": "max_water_setpoint",
+      "type": "number",
+      "label": {
+        "en": "Highest flow setpoint (°C)",
+        "fr": "Consigne de départ maximale (°C)",
+        "de": "Höchster Vorlauf-Sollwert (°C)",
+        "es": "Consigna de impulsión máxima (°C)"
+      },
+      "description": {
+        "en": "The scene action never sets a flow temperature above it. Keep 45 °C or less for an underfloor heating.",
+        "fr": "L'action de scène ne règle jamais une température de départ au-delà. Gardez 45 °C ou moins pour un plancher chauffant.",
+        "de": "Die Szenen-Aktion setzt nie eine höhere Vorlauftemperatur. Bei Fußbodenheizung höchstens 45 °C.",
+        "es": "La acción de escena nunca fija una temperatura de impulsión superior. Mantenga 45 °C o menos con suelo radiante."
+      },
+      "required": false,
+      "default": 45,
+      "min": 25,
+      "max": 65
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of names and texts",
+        "fr": "Langue des noms et des textes",
+        "de": "Sprache der Namen und Texte",
+        "es": "Idioma de nombres y textos"
+      },
+      "description": {
+        "en": "Names of the features (fixed once the devices are added), fault texts.",
+        "fr": "Noms des fonctionnalités (figés une fois les appareils ajoutés), textes des défauts.",
+        "de": "Namen der Funktionen (fest, sobald die Geräte hinzugefügt sind), Störungstexte.",
+        "es": "Nombres de las funciones (fijos una vez añadidos los dispositivos), textos de averías."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "fault_raised",
+      "label": {
+        "en": "Heat pump fault",
+        "fr": "Défaut de la PAC",
+        "de": "Störung der Wärmepumpe",
+        "es": "Avería de la bomba de calor"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The heat pump reports a new fault code (code and unit in the variables).",
+        "fr": "La PAC signale un nouveau code défaut (code et unité en variables).",
+        "de": "Die Wärmepumpe meldet einen neuen Störungscode (Code und Einheit als Variablen).",
+        "es": "La bomba de calor señala un nuevo código de avería (código y unidad en las variables)."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Heat pump",
+            "fr": "Pompe à chaleur",
+            "de": "Wärmepumpe",
+            "es": "Bomba de calor"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "code",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Fault code",
+            "fr": "Code défaut",
+            "de": "Störungscode",
+            "es": "Código de avería"
+          }
+        },
+        {
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Unit at fault",
+            "fr": "Unité en défaut",
+            "de": "Betroffene Einheit",
+            "es": "Unidad con avería"
+          }
+        },
+        {
+          "key": "device_name",
+          "type": "string",
+          "label": {
+            "en": "Heat pump name",
+            "fr": "Nom de la PAC",
+            "de": "Name der Wärmepumpe",
+            "es": "Nombre de la bomba de calor"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_water_setpoint",
+      "label": {
+        "en": "Set the flow setpoint",
+        "fr": "Régler la consigne de départ",
+        "de": "Vorlauf-Sollwert setzen",
+        "es": "Fijar la consigna de impulsión"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Changes the water-out setpoint of a zone, bounded by the manual and by the highest flow setpoint of the settings.",
+        "fr": "Change la consigne de départ d'eau d'une zone, bornée par le manuel et par la consigne maximale des réglages.",
+        "de": "Ändert den Vorlauf-Sollwert einer Zone, begrenzt durch das Handbuch und den höchsten Vorlauf-Sollwert der Einstellungen.",
+        "es": "Cambia la consigna de impulsión de una zona, limitada por el manual y por la consigna máxima de los ajustes."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Heat pump",
+            "fr": "Pompe à chaleur",
+            "de": "Wärmepumpe",
+            "es": "Bomba de calor"
+          },
           "required": true
+        },
+        {
+          "key": "zone",
+          "type": "select",
+          "label": {
+            "en": "Zone",
+            "fr": "Zone",
+            "de": "Zone",
+            "es": "Zona"
+          },
+          "required": true,
+          "default": "1",
+          "options": [
+            {
+              "value": "1",
+              "label": {
+                "en": "Zone 1",
+                "fr": "Zone 1",
+                "de": "Zone 1",
+                "es": "Zona 1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "Zone 2",
+                "fr": "Zone 2",
+                "de": "Zone 2",
+                "es": "Zona 2"
+              }
+            }
+          ]
+        },
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Flow temperature (°C)",
+            "fr": "Température de départ (°C)",
+            "de": "Vorlauftemperatur (°C)",
+            "es": "Temperatura de impulsión (°C)"
+          },
+          "required": true,
+          "min": 5,
+          "max": 65
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Setpoint applied (°C)",
+            "fr": "Consigne appliquée (°C)",
+            "de": "Gesetzter Sollwert (°C)",
+            "es": "Consigna aplicada (°C)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "heat_pump",
+      "label": {
+        "en": "Samsung EHS heat pump",
+        "fr": "PAC Samsung EHS",
+        "de": "Samsung EHS Wärmepumpe",
+        "es": "Bomba Samsung EHS"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Temperatures, mode, compressor, 3-way valve, defrost and faults of a Samsung EHS heat pump.",
+        "fr": "Températures, mode, compresseur, vanne 3 voies, dégivrage et défauts d'une PAC Samsung EHS.",
+        "de": "Temperaturen, Modus, Verdichter, 3-Wege-Ventil, Abtauung, Störungen einer Samsung EHS.",
+        "es": "Temperaturas, modo, compresor, válvula de 3 vías, desescarche y averías de una Samsung EHS."
+      },
+      "icon": "thermometer",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Heat pump",
+            "fr": "Pompe à chaleur",
+            "de": "Wärmepumpe",
+            "es": "Bomba de calor"
+          },
+          "required": true
+        },
+        {
+          "key": "show_force_button",
+          "type": "boolean",
+          "label": {
+            "en": "Show the forced hot water button",
+            "fr": "Afficher le bouton de chauffe forcée",
+            "de": "Knopf für Zwangsladung anzeigen",
+            "es": "Mostrar el botón de agua caliente forzada"
+          },
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ]
 }

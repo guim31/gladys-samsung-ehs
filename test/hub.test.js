@@ -336,3 +336,34 @@ test('the container reads by itself, without the core polling', async (t) => {
   assert.ok(world.server.requests.length > before, 'the timer read the module');
   assert.ok(world.fake.discoveredDevices.every((device) => device.should_poll === false));
 });
+
+test('a command the module refuses, or sent while the module reports an error', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  world.mim.state.reject.add(INDOOR.QUIET);
+  const refused = await world.setValue('quiet', 1);
+  assert.equal(refused.success, false);
+  assert.match(refused.error.fr, /refusé la commande/);
+
+  world.mim.update({ module: { status: 0b010 } });
+  await world.cycle();
+  const stale = await world.setValue('away', 1);
+  assert.equal(stale.success, false);
+  assert.match(stale.error.fr, /erreur de communication/);
+  assert.equal(world.mim.state.commands.length, 0);
+});
+
+test('a setpoint stored in 0.5 °C steps is still confirmed', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  // The unit keeps whole degrees: 52.3 °C asked, 52.0 °C stored.
+  const { unit, state } = world.mim;
+  const original = unit.onWrite;
+  unit.onWrite = (address, words) =>
+    original(
+      address,
+      address === state.base + INDOOR.DHW_SETPOINT ? [Math.round(words[0] / 10) * 10] : words,
+    );
+  assert.deepEqual(await world.setValue('dhw_setpoint', 52.3), { success: true });
+  assert.equal(state.indoor[INDOOR.DHW_SETPOINT], 520);
+});

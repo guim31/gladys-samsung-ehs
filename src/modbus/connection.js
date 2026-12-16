@@ -153,12 +153,18 @@ export class ModbusConnection {
       const response = await this.send(socket, unitId, pdu);
       return parseResponse(pdu, response);
     } catch (err) {
-      if (err instanceof ModbusException && (err.code === 5 || err.code === 6) && !retried) {
-        // Acknowledge / busy: the device asks to come back a bit later.
+      const isRead = pdu[0] <= 4;
+      if (
+        err instanceof ModbusException &&
+        (err.code === 6 || (err.code === 5 && isRead)) &&
+        !retried
+      ) {
+        // Busy: the device asks to come back a bit later. Acknowledge (5)
+        // means a write was accepted and is being processed: never sent twice.
         await sleep(BUSY_RETRY_MS);
         return this.exchange(unitId, pdu, { retried: true });
       }
-      if (err.reset && reused && !retried && pdu[0] <= 4) {
+      if (err.reset && reused && !retried && isRead) {
         // The device dropped the idle connection: once more on a fresh one.
         // Reads only: a write may have reached the heat pump before the reset,
         // and a command is never sent twice.

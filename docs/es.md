@@ -159,8 +159,11 @@ botón **Forzar agua caliente** se puede ocultar en sus ajustes.
 ## Límites
 
 - La integración declara los registros adicionales en las direcciones 6000 y
-  7000 en cada conexión: otro maestro Modbus que escribiera otra
-  correspondencia en el mismo módulo entraría en conflicto con ella.
+  7000 (también en solo lectura: elige lo que muestra el módulo, no es una
+  orden a la bomba de calor), una vez la unidad interior lista y reconocida
+  como EHS, y de nuevo tras un reinicio del módulo: otro maestro Modbus que
+  escribiera otra correspondencia en el mismo módulo entraría en conflicto con
+  ella.
 - Sin ajuste de la curva de calefacción ni programación: quedan en el mando
   Samsung.
 - El MIM-B19N responde a su ritmo: una orden tarda unos segundos en

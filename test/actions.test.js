@@ -102,3 +102,17 @@ test('set_water_setpoint: cooling bounds, zone 2, foreign device, control off', 
   assert.equal(refused.success, false);
   assert.match(refused.error.fr, /lecture seule/);
 });
+
+test('set_water_setpoint: no colder than 18 °C in auto, zone 1 when left empty', async (t) => {
+  const world = await createWorld({ mim: { indoor: { [INDOOR.MODE]: 0 } } });
+  t.after(() => world.stop());
+  const cold = await setpoint(world, { temperature: 15 });
+  assert.equal(cold.success, false);
+  assert.match(cold.error.fr, /18/);
+  const empty = await world.fake.sceneAction('set_water_setpoint', {
+    device: world.heatPump().external_id,
+    temperature: 30,
+  });
+  assert.equal(empty.success, true);
+  assert.equal(world.mim.state.indoor[INDOOR.WATER_OUT_SETPOINT], 300);
+});

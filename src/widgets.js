@@ -33,6 +33,12 @@ export const TEXT = {
     de: 'Das MIM-B19N-Modul antwortet nicht.',
     es: 'El módulo MIM-B19N no responde.',
   },
+  commError: {
+    en: 'The MIM-B19N module lost the communication with the indoor unit.',
+    fr: "Le module MIM-B19N a perdu la communication avec l'unité intérieure.",
+    de: 'Das MIM-B19N-Modul hat die Verbindung zur Inneneinheit verloren.',
+    es: 'El módulo MIM-B19N perdió la comunicación con la unidad interior.',
+  },
   waiting: {
     en: 'Waiting for the heat pump (module tracking in progress).',
     fr: 'En attente de la PAC (recherche du module en cours).',
@@ -107,7 +113,11 @@ export function widgetContent(hub, gladys, { settings = {}, language = 'en' } = 
     return { ttl_seconds: ttl, components };
   }
   if (!view.ready) {
-    components.push({ type: 'text', variant: 'body', text: TEXT.waiting });
+    components.push({
+      type: 'text',
+      variant: 'body',
+      text: view.commError ? TEXT.commError : TEXT.waiting,
+    });
     return { ttl_seconds: ttl, components };
   }
 

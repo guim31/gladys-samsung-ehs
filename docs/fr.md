@@ -161,8 +161,11 @@ l'appoint électrique et les défauts. Son bouton **Forcer l'eau chaude** peut
 ## Limites
 
 - Les registres supplémentaires sont déclarés par l'intégration aux adresses
-  6000 et 7000 à chaque connexion : un autre maître Modbus qui y écrirait une
-  autre correspondance sur le même module entrerait en conflit avec elle.
+  6000 et 7000 (en lecture seule aussi : cela choisit ce que le module affiche,
+  ce n'est pas une commande à la PAC), une fois l'unité intérieure prête et
+  reconnue comme EHS, et de nouveau après un redémarrage du module : un autre
+  maître Modbus qui y écrirait une autre correspondance sur le même module
+  entrerait en conflit avec elle.
 - Pas de réglage de la loi d'eau ni de programmation : ils restent sur la
   commande Samsung.
 - Le MIM-B19N répond à son rythme : une commande met quelques secondes à être

@@ -223,6 +223,12 @@ export const WRITE_ERRORS = {
     de: 'Zone 2 ist in den Einstellungen der Integration nicht aktiviert.',
     es: 'La zona 2 no está activada en los ajustes de la integración.',
   },
+  refused: {
+    en: 'The MIM-B19N module refused the command (register not supported by this unit or value refused).',
+    fr: 'Le module MIM-B19N a refusé la commande (registre non géré par cette unité ou valeur refusée).',
+    de: 'Das MIM-B19N-Modul hat den Befehl abgelehnt (Register von dieser Einheit nicht unterstützt oder Wert abgelehnt).',
+    es: 'El módulo MIM-B19N rechazó la orden (registro no admitido por esta unidad o valor rechazado).',
+  },
   notConfirmed: {
     en: 'Sent, but the heat pump has not confirmed it yet: it may refuse it (installer settings, mode). The next read shows the real value; nothing is sent again.',
     fr: "Envoyé, mais la PAC ne l'a pas encore confirmé : elle peut le refuser (réglages installateur, mode). La prochaine lecture montre la vraie valeur ; rien n'est renvoyé.",
@@ -266,12 +272,6 @@ export const ACTION_TEXT = {
     fr: "Cette unité intérieure n'est pas un module hydraulique Samsung EHS : vérifiez le numéro d'unité intérieure.",
     de: 'Diese Inneneinheit ist keine Samsung-EHS-Hydroeinheit: Prüfe die Nummer der Inneneinheit.',
     es: 'Esta unidad interior no es un módulo hidráulico Samsung EHS: compruebe el número de unidad interior.',
-  },
-  waterSetpointDone: {
-    en: (zone, value) => `Zone ${zone} flow setpoint set to ${value} °C.`,
-    fr: (zone, value) => `Consigne de départ de la zone ${zone} réglée à ${value} °C.`,
-    de: (zone, value) => `Vorlauf-Sollwert von Zone ${zone} auf ${value} °C gesetzt.`,
-    es: (zone, value) => `Consigna de impulsión de la zona ${zone} fijada en ${value} °C.`,
   },
 };
 

@@ -80,6 +80,8 @@ const CONTROL_OFFSETS = new Set([2, 3, 8, 18, 22, 23, 24, 28, 29, 32, 33, 34]);
  * @param {object} [options.nasa] NASA values to override
  * @param {object} [options.module] { status, outdoorError, defrost }
  * @param {boolean} [options.refuseMapping] answer exception 2 to the mapping writes
+ * @param {boolean} [options.echoMapping] serve the mapping written back at 6000/7000
+ *   (false: those registers keep reading 0, as some modules may do)
  */
 export function createMim({
   indoorUnit = 0,
@@ -87,6 +89,7 @@ export function createMim({
   nasa = {},
   module = {},
   refuseMapping = false,
+  echoMapping = true,
 } = {}) {
   const unit = createUnit();
   const base = 50 + 50 * indoorUnit;
@@ -99,6 +102,8 @@ export function createMim({
     indoorMap: [],
     applyAfterReads: 0,
     refuse: new Set(),
+    /** Offsets whose writes the module answers with exception 2. */
+    reject: new Set(),
     pending: [],
     commands: [],
     tracked: true,
@@ -155,7 +160,7 @@ export function createMim({
       }
       if (address === 6000) state.outdoorMap = [...words];
       else state.indoorMap = [...words];
-      words.forEach((word, i) => set(address + i, word));
+      if (echoMapping) words.forEach((word, i) => set(address + i, word));
       refresh();
       return 0;
     }
@@ -164,6 +169,9 @@ export function createMim({
     }
     const offset = address - base;
     if (!CONTROL_OFFSETS.has(offset)) {
+      return 2;
+    }
+    if (state.reject.has(offset)) {
       return 2;
     }
     state.commands.push({ offset, word: words[0] });

@@ -25,6 +25,7 @@ import {
 } from './devices.js';
 import { EhsClient, FEATURE_CONFIRM_MS, SCENE_CONFIRM_MS } from './ehs.js';
 import { localize, pick } from './i18n.js';
+import { ModbusException } from './modbus/frames.js';
 import { createIssueLog } from './issues.js';
 import {
   BOUNDS,
@@ -81,6 +82,10 @@ export class EhsHub {
     this.issues = createIssueLog(logger);
     this.config = null;
     this.client = null;
+    /** Times of the commands sent: kept across reconfigurations (the budget). */
+    this.writes = [];
+    /** Bumped by every command confirmed: a read started before it is stale. */
+    this.writeSeq = 0;
     this.reset();
   }
 
@@ -92,7 +97,6 @@ export class EhsHub {
     this.faultCodes = null;
     this.lastStatusKey = null;
     this.lastDhwMode = DHW_MODE.STANDARD;
-    this.writes = [];
     this.features = new Map(); // feature external_id -> key
   }
 
@@ -165,7 +169,7 @@ export class EhsHub {
     if (!this.configured) {
       return;
     }
-    const { client } = this;
+    const { client, writeSeq } = this;
     let snapshot;
     try {
       snapshot = await client.readSnapshot();
@@ -181,8 +185,8 @@ export class EhsHub {
       await this.setStatus('unreachable', false, STATUS.unreachable);
       return;
     }
-    if (this.client !== client) {
-      return;
+    if (this.client !== client || this.writeSeq !== writeSeq) {
+      return; // reconfigured, or a command changed values while reading
     }
     this.issues.ok('read', 'MIM-B19N module answering again');
     if (snapshot.mappingWritten) {
@@ -341,6 +345,10 @@ export class EhsHub {
     if (!this.snapshot.ready) {
       fail(WRITE_ERRORS.notReady);
     }
+    if ((this.snapshot.module.status ?? 0) & 0b110) {
+      // The module's link to the heat pump is in error: values may be stale.
+      fail(STATUS.moduleError);
+    }
     const now = this.now();
     this.writes = this.writes.filter((at) => now - at < WRITE_WINDOW_MS);
     if (this.writes.length >= WRITE_BUDGET) {
@@ -350,20 +358,19 @@ export class EhsHub {
 
   /**
    * Write indoor registers, except those that already hold their value, and
-   * confirm them by reading back within `timeoutMs`.
-   * @param {Array<{ offset: number, word: number }>} writes
-   * @throws ActionFailure when the module does not answer or the heat pump does not confirm
+   * confirm them by reading back, all within `timeoutMs` from the call.
+   * @param {Array<{ offset: number, word: number, tolerance?: number }>} writes
+   * @throws ActionFailure when the module does not answer or refuses, or the
+   *   heat pump does not confirm
    */
   async writeRegisters(writes, timeoutMs = FEATURE_CONFIRM_MS) {
+    const deadline = this.now() + timeoutMs;
     const needed = [];
-    try {
-      for (const write of writes) {
-        if ((await this.client.readIndoor(write.offset)) !== write.word) {
-          needed.push(write);
-        }
+    for (const write of writes) {
+      const current = await this.readLive(write.offset);
+      if (current === undefined || Math.abs(current - write.word) > (write.tolerance ?? 0)) {
+        needed.push(write);
       }
-    } catch {
-      fail(WRITE_ERRORS.unreachable);
     }
     if (needed.length === 0) {
       logger.debug('The heat pump already has the value: nothing written');
@@ -372,10 +379,11 @@ export class EhsHub {
     this.writes.push(this.now());
     let confirmed;
     try {
-      confirmed = await this.client.writeIndoor(needed, { timeoutMs });
-    } catch {
-      fail(WRITE_ERRORS.unreachable);
+      confirmed = await this.client.writeIndoor(needed, { deadline });
+    } catch (err) {
+      fail(err instanceof ModbusException ? WRITE_ERRORS.refused : WRITE_ERRORS.unreachable);
     }
+    this.writeSeq += 1;
     if (!confirmed) {
       logger.warn(
         `The heat pump did not confirm ${needed.map((w) => `${w.word} in register ${w.offset}`).join(', ')}`,
@@ -387,9 +395,29 @@ export class EhsHub {
     }
   }
 
+  /** One register, read now. */
+  async readLive(offset) {
+    try {
+      return await this.client.readIndoor(offset);
+    } catch (err) {
+      return fail(err instanceof ModbusException ? WRITE_ERRORS.refused : WRITE_ERRORS.unreachable);
+    }
+  }
+
   /** One register, written and confirmed. */
   writeRegister(offset, word, timeoutMs) {
     return this.writeRegisters([{ offset, word }], timeoutMs);
+  }
+
+  /**
+   * A temperature (×10), confirmed within 0.5 °C: a unit may store its
+   * setpoints in 0.5 °C or 1 °C steps.
+   */
+  writeTemperature(offset, celsius, timeoutMs) {
+    return this.writeRegisters(
+      [{ offset, word: encodeTemperature(celsius), tolerance: 5 }],
+      timeoutMs,
+    );
   }
 
   /** Current Samsung mode, for the bounds that depend on it. */
@@ -449,9 +477,9 @@ export class EhsHub {
         }
         const bounds = this.coolingNow ? BOUNDS.roomCool : BOUNDS.roomHeat;
         const celsius = this.checkTemperature(value, bounds);
-        await this.writeRegister(
+        await this.writeTemperature(
           key === 'room_setpoint' ? INDOOR.ROOM_SETPOINT : INDOOR.ZONE2_ROOM_SETPOINT,
-          encodeTemperature(celsius),
+          celsius,
         );
         return celsius;
       }
@@ -481,14 +509,14 @@ export class EhsHub {
       }
       case 'dhw_setpoint': {
         const celsius = this.checkTemperature(value, BOUNDS.dhw);
-        await this.writeRegister(INDOOR.DHW_SETPOINT, encodeTemperature(celsius));
+        await this.writeTemperature(INDOOR.DHW_SETPOINT, celsius);
         return celsius;
       }
       case 'dhw_force': {
         this.checkBinary(value);
         if (value === 1) {
           await this.writeRegister(INDOOR.DHW_MODE, DHW_MODE.FORCE);
-        } else if (this.snapshot.indoor[INDOOR.DHW_MODE] === DHW_MODE.FORCE) {
+        } else if ((await this.readLive(INDOOR.DHW_MODE)) === DHW_MODE.FORCE) {
           await this.writeRegister(INDOOR.DHW_MODE, this.lastDhwMode);
         }
         return value;
@@ -538,7 +566,8 @@ export class EhsHub {
     if (!this.isOurs(fields?.device)) {
       fail(WRITE_ERRORS.unknownDevice);
     }
-    const zone = { 1: 1, 2: 2 }[String(fields.zone)];
+    // Zone 1 when the field is left empty (a scene action applies no default).
+    const zone = { 1: 1, 2: 2, undefined: 1, '': 1 }[String(fields.zone ?? '')];
     if (!zone) {
       fail(WRITE_ERRORS.badValue, fields.zone);
     }
@@ -546,16 +575,19 @@ export class EhsHub {
     if (zone === 2) {
       this.checkZone2();
     }
+    // Cooling: 18 to 25 °C. Auto (which may cool by itself) or any mode but
+    // heating: no colder than 18 °C either, against condensation.
+    const mode = this.snapshot.indoor[INDOOR.MODE];
     const bounds = this.coolingNow
       ? BOUNDS.waterCoolSafe
       : {
-          min: BOUNDS.waterHeat.min,
+          min: mode === SAMSUNG_MODE.HEAT ? BOUNDS.waterHeat.min : BOUNDS.waterCoolSafe.min,
           max: Math.min(BOUNDS.waterHeat.max, this.config.max_water_setpoint),
         };
     const celsius = this.checkTemperature(Number(fields.temperature), bounds);
-    await this.writeRegister(
+    await this.writeTemperature(
       zone === 1 ? INDOOR.WATER_OUT_SETPOINT : INDOOR.ZONE2_WATER_SETPOINT,
-      encodeTemperature(celsius),
+      celsius,
       SCENE_CONFIRM_MS,
     );
     logger.info(`Zone ${zone} flow setpoint set to ${celsius} °C`);
@@ -600,7 +632,13 @@ export class EhsHub {
   /** What the widget shows. */
   view() {
     if (!this.snapshot?.ready) {
-      return { reachable: this.reachable, ready: false, readings: {}, extras: {} };
+      return {
+        reachable: this.reachable,
+        ready: false,
+        commError: this.snapshot?.commError === true,
+        readings: {},
+        extras: {},
+      };
     }
     return {
       reachable: this.reachable,

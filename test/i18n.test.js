@@ -169,7 +169,7 @@ test('every message table of the code has the four languages', () => {
   assert.deepEqual(found, []);
   // The widget's labels and status values fit a tile or a status row.
   for (const [key, value] of Object.entries(widgetTexts)) {
-    if (!['notConfigured', 'pick', 'unreachable', 'waiting'].includes(key)) {
+    if (!['notConfigured', 'pick', 'unreachable', 'waiting', 'commError'].includes(key)) {
       assert.deepEqual(problems(value, `WIDGET_TEXT.${key}`, MAX.widgetItem), []);
     }
   }

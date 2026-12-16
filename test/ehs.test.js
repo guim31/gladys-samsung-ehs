@@ -150,3 +150,37 @@ test('nothing listens: the read fails with a connection error', async (t) => {
   t.after(() => client.close());
   await assert.rejects(client.readSnapshot(), /Cannot connect/);
 });
+
+test('a module that does not echo the mapping is mapped once, not on every read', async (t) => {
+  const { client, server, clock } = await setup(t, { echoMapping: false });
+  await client.readSnapshot();
+  for (let i = 0; i < 4; i += 1) {
+    clock.advance(MAPPING_SETTLE_MS);
+    await client.readSnapshot();
+  }
+  assert.equal(server.writes.filter((w) => w.address === 6000).length, 1);
+  assert.equal(client.mappingReadable, false);
+  assert.equal((await client.readSnapshot()).mappedOutdoor, true);
+});
+
+test('nothing is mapped on a unit not ready, or not an EHS', async (t) => {
+  const { client, mim, server } = await setup(t);
+  mim.restart();
+  await client.readSnapshot();
+  mim.track();
+  mim.update({ indoor: { [INDOOR.UNIT_TYPE]: 0x10 } });
+  await client.readSnapshot();
+  assert.equal(server.writes.filter((w) => w.address >= 6000).length, 0);
+});
+
+test('a lost mapping is written again at most every 10 minutes', async (t) => {
+  const { client, mim, server, clock } = await setup(t);
+  await client.readSnapshot();
+  for (let i = 0; i < 3; i += 1) {
+    mim.restart();
+    mim.track();
+    clock.advance(1000);
+    await client.readSnapshot();
+  }
+  assert.equal(server.writes.filter((w) => w.address === 6000).length, 2);
+});

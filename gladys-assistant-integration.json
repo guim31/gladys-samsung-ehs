@@ -408,7 +408,7 @@
             "de": "Zone",
             "es": "Zona"
           },
-          "required": true,
+          "required": false,
           "default": "1",
           "options": [
             {

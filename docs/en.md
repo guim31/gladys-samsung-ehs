@@ -148,8 +148,10 @@ faults. Its **Force hot water** button can be hidden in its settings.
 ## Limits
 
 - The additional registers are mapped by the integration at addresses 6000
-  and 7000 on every connection: another Modbus master writing a different
-  mapping to the same module would conflict with it.
+  and 7000 (also in read-only mode: it selects what the module shows, it is no
+  command to the heat pump), once the indoor unit is ready and recognised as
+  an EHS, and again after the module restarts: another Modbus master writing a
+  different mapping to the same module would conflict with it.
 - No water law (heating curve) setting, no schedule: they stay on the Samsung
   controller.
 - The MIM-B19N answers in its own time: a command takes a few seconds to be

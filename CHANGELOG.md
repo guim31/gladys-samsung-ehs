@@ -20,7 +20,7 @@ the notes of the version's GitHub Release.
 - Hot water device: on/off, mode, setpoint, temperature, heating in progress,
   forced heating, tank immersion heater.
 - Control within the bounds of the Samsung manual, confirmed by reading back,
-  never repeated, cooling left to the Samsung controller, at most 20 commands
+  never repeated, cooling and auto left to the Samsung controller, at most 20 commands
   in 10 minutes; a setting turns all control off.
 - Scene trigger "Heat pump fault" and scene action "Set the flow setpoint"
   (bounded by a maximum you choose), "Test the connection" action.

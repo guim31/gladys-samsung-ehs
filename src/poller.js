@@ -74,6 +74,12 @@ export function createPoller({ gladys, hub, timers = true, onDeviceRead, periodM
         await cycle();
         onDeviceRead?.(device);
       };
+      // Fallback only: the devices are published with should_poll: false.
+      gladys.onPoll(async (device) => {
+        if (hub.isOurs(device.external_id) && !inFlight) {
+          await cycle();
+        }
+      });
       gladys.onDeviceCreated(reread);
       gladys.onDeviceUpdated(reread);
     },

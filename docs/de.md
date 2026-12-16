@@ -159,10 +159,12 @@ in seinen Einstellungen ausblenden.
 
 ## Grenzen
 
-- Die zusätzlichen Register werden von der Integration bei jeder Verbindung
-  an den Adressen 6000 und 7000 eingetragen: Ein anderer Modbus-Master, der
-  dort eine andere Zuordnung in dasselbe Modul schreibt, käme mit ihr in
-  Konflikt.
+- Die zusätzlichen Register werden von der Integration an den Adressen 6000
+  und 7000 eingetragen (auch im Nur-Lese-Modus: Das wählt aus, was das Modul
+  anzeigt, und ist kein Befehl an die Wärmepumpe), sobald die Inneneinheit
+  bereit und als EHS erkannt ist, und erneut nach einem Neustart des Moduls:
+  Ein anderer Modbus-Master, der dort eine andere Zuordnung in dasselbe Modul
+  schreibt, käme mit ihr in Konflikt.
 - Keine Einstellung der Heizkurve, kein Zeitprogramm: beides bleibt am
   Samsung-Bedienteil.
 - Das MIM-B19N antwortet in seinem eigenen Takt: Ein Befehl braucht einige

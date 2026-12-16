@@ -367,3 +367,20 @@ test('a setpoint stored in 0.5 °C steps is still confirmed', async (t) => {
   assert.deepEqual(await world.setValue('dhw_setpoint', 52.3), { success: true });
   assert.equal(state.indoor[INDOOR.DHW_SETPOINT], 520);
 });
+
+test('a half-degree change is written, and an ignored one is not confirmed', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.stop());
+  const { state } = world.mim;
+  const before = state.indoor[INDOOR.ROOM_SETPOINT];
+  const asked = before / 10 + 0.5;
+  assert.deepEqual(await world.setValue('room_setpoint', asked), { success: true });
+  assert.equal(state.indoor[INDOOR.ROOM_SETPOINT], before + 5);
+  assert.equal(state.commands.length, 1);
+
+  state.refuse.add(INDOOR.ROOM_SETPOINT);
+  const ignored = await world.setValue('room_setpoint', asked - 0.3);
+  assert.equal(ignored.success, false);
+  assert.match(ignored.error.fr, /pas encore confirmé/);
+  assert.equal(state.indoor[INDOOR.ROOM_SETPOINT], before + 5);
+});

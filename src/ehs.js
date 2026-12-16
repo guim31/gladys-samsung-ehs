@@ -269,9 +269,10 @@ export class EhsClient {
   /**
    * Write indoor registers (one FC 6 each, in order: mode before power) and
    * wait until the heat pump reports every value. Never written twice.
-   * @param {Array<{ offset: number, word: number, tolerance?: number }>} writes
-   *   `tolerance`: how far the value read back may be (a unit that stores
-   *   setpoints in 0.5 °C steps)
+   * @param {Array<{ offset: number, word: number, tolerance?: number, before?: number }>} writes
+   *   `tolerance`: how far the value read back may be (a unit that rounds its
+   *   setpoints); with a tolerance, the value must also differ from `before`,
+   *   the value read before writing (an ignored command is never confirmed)
    * @param {object} [options]
    * @param {number} [options.deadline] clock time after which it stops reading back
    * @returns {Promise<boolean>} true once all read back, false if not confirmed in time
@@ -283,9 +284,10 @@ export class EhsClient {
     do {
       await this.sleep(CONFIRM_INTERVAL_MS);
       let confirmed = true;
-      for (const { offset, word, tolerance = 0 } of writes) {
+      for (const { offset, word, tolerance = 0, before } of writes) {
         const value = await this.readIndoor(offset);
-        if (value === undefined || Math.abs(value - word) > tolerance) {
+        const close = value !== undefined && Math.abs(value - word) <= tolerance;
+        if (!close || (value !== word && value === before)) {
           confirmed = false;
           break;
         }

@@ -367,9 +367,10 @@ export class EhsHub {
     const deadline = this.now() + timeoutMs;
     const needed = [];
     for (const write of writes) {
+      // Exact: a 0.5 °C change is a change, even if confirmed within a tolerance.
       const current = await this.readLive(write.offset);
-      if (current === undefined || Math.abs(current - write.word) > (write.tolerance ?? 0)) {
-        needed.push(write);
+      if (current !== write.word) {
+        needed.push({ ...write, before: current });
       }
     }
     if (needed.length === 0) {
@@ -410,12 +411,13 @@ export class EhsHub {
   }
 
   /**
-   * A temperature (×10), confirmed within 0.5 °C: a unit may store its
-   * setpoints in 0.5 °C or 1 °C steps.
+   * A temperature (×10), confirmed within 0.4 °C of the value asked once the
+   * register moved: a unit may round its setpoints (0.5 °C or 1 °C steps),
+   * but an ignored half-degree change is never taken as confirmed.
    */
   writeTemperature(offset, celsius, timeoutMs) {
     return this.writeRegisters(
-      [{ offset, word: encodeTemperature(celsius), tolerance: 5 }],
+      [{ offset, word: encodeTemperature(celsius), tolerance: 4 }],
       timeoutMs,
     );
   }

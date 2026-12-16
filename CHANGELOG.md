@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
 ### Added
 
 - Samsung EHS heat pumps (Mono, Split, ClimateHub) through the MIM-B19N Modbus
@@ -26,3 +28,6 @@ the notes of the version's GitHub Release.
   (bounded by a maximum you choose), "Test the connection" action.
 - "Samsung EHS heat pump" dashboard widget.
 - English, French, German and Spanish texts and documentation.
+
+[Unreleased]: https://github.com/guim31/gladys-samsung-ehs/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-samsung-ehs/releases/tag/v1.0.0

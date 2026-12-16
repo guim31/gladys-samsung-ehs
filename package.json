@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
+  "name": "gladys-samsung-ehs",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Gladys Assistant integration for Samsung EHS heat pumps through the MIM-B19N Modbus interface module.",
   "type": "module",
   "main": "index.js",
   "scripts": {

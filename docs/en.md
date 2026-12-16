@@ -103,8 +103,9 @@ are fixed once the devices are added.
   pump does not take is reported as an error and **never sent again**.
 - A value the heat pump already has is not sent at all, and more than 20
   commands in 10 minutes are refused (a scene loop is stopped there).
-- **Cooling** is only switched on from the Samsung controller: it could
-  cause condensation on an underfloor heating.
+- **Cooling** and **auto** (which may switch to cooling by itself) are only
+  set from the Samsung controller: cooling could cause condensation on an
+  underfloor heating.
 - The **flow setpoints** are never a dashboard control or a thermostat a
   voice assistant could reach: they only change through the scene action,
   within the highest flow setpoint you set.
@@ -119,7 +120,7 @@ whether it is ready.
 - Trigger **Heat pump fault**: a new fault code appears. Variables: the code
   (E101…), the unit at fault, the name of the heat pump.
 - Action **Set the flow setpoint**: zone 1 or 2, temperature in °C, bounded
-  by the manual (15 to 65 °C in heating, 5 to 25 °C in cooling) and by the
+  by the manual (15 to 65 °C in heating; in cooling, 18 to 25 °C against condensation) and by the
   highest flow setpoint of the settings. Its output is the setpoint applied.
 - The other values (mode, setpoints, quiet mode, hot water…) are device
   features: use the usual "Control a device" and "Device state" blocks.

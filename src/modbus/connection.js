@@ -158,8 +158,10 @@ export class ModbusConnection {
         await sleep(BUSY_RETRY_MS);
         return this.exchange(unitId, pdu, { retried: true });
       }
-      if (err.reset && reused && !retried) {
+      if (err.reset && reused && !retried && pdu[0] <= 4) {
         // The device dropped the idle connection: once more on a fresh one.
+        // Reads only: a write may have reached the heat pump before the reset,
+        // and a command is never sent twice.
         return this.exchange(unitId, pdu, { retried: true });
       }
       throw err;

@@ -107,8 +107,19 @@ export const BOUNDS = {
   roomCool: { min: 18, max: 30 },
   waterHeat: { min: 15, max: 65 },
   waterCool: { min: 5, max: 25 },
+  // What the scene action accepts in cooling: no colder than 18 °C, so that an
+  // underfloor heating does not reach the dew point.
+  waterCoolSafe: { min: 18, max: 25 },
   dhw: { min: 30, max: 70 },
 };
+
+/**
+ * A room temperature or setpoint register: the manual does not give them for
+ * EHS units (the column is "-"); a unit without a room sensor reads 0.
+ */
+export function decodeRoomTemperature(word) {
+  return word === 0 ? undefined : decodeTemperature(word);
+}
 
 /** Valid range of a temperature register (manual: -41 to 100 °C). */
 const TEMP_MIN_RAW = -410;

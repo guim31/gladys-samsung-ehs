@@ -109,8 +109,9 @@ sont figés une fois les appareils ajoutés.
 - Une valeur que la PAC a déjà n'est pas envoyée du tout, et au-delà de 20
   commandes en 10 minutes, les suivantes sont refusées (une scène qui boucle
   s'arrête là).
-- Le **rafraîchissement** ne s'active que depuis la commande Samsung : il
-  pourrait faire condenser un plancher chauffant.
+- Le **rafraîchissement** et le mode **auto** (qui peut passer seul en
+  rafraîchissement) ne se règlent que depuis la commande Samsung : le
+  rafraîchissement pourrait faire condenser un plancher chauffant.
 - Les **consignes de départ** ne sont jamais une commande du tableau de bord
   ni un thermostat qu'un assistant vocal pourrait atteindre : elles ne
   changent que par l'action de scène, sous la consigne de départ maximale que
@@ -126,8 +127,8 @@ si elle est prête.
 - Déclencheur **Défaut de la PAC** : un nouveau code défaut apparaît.
   Variables : le code (E101…), l'unité en défaut, le nom de la PAC.
 - Action **Régler la consigne de départ** : zone 1 ou 2, température en °C,
-  bornée par le manuel (15 à 65 °C en chauffage, 5 à 25 °C en
-  rafraîchissement) et par la consigne de départ maximale des réglages. Elle
+  bornée par le manuel (15 à 65 °C en chauffage ; en
+  rafraîchissement, 18 à 25 °C contre la condensation) et par la consigne de départ maximale des réglages. Elle
   renvoie la consigne appliquée.
 - Les autres valeurs (mode, consignes, mode silencieux, eau chaude…) sont des
   fonctionnalités d'appareil : utilisez les blocs habituels « Contrôler un

@@ -107,8 +107,9 @@ quedan fijos una vez añadidos los dispositivos.
 - Un valor que la bomba de calor ya tiene no se envía, y por encima de 20
   órdenes en 10 minutos las siguientes se rechazan (una escena en bucle se
   detiene ahí).
-- La **refrigeración** solo se activa desde el mando Samsung: podría causar
-  condensación en un suelo radiante.
+- La **refrigeración** y el modo **auto** (que puede pasar solo a
+  refrigeración) solo se ajustan desde el mando Samsung: la refrigeración
+  podría causar condensación en un suelo radiante.
 - Las **consignas de impulsión** nunca son un control del panel ni un
   termostato al que pueda llegar un asistente de voz: solo cambian con la
   acción de escena, por debajo de la consigna de impulsión máxima que usted
@@ -125,8 +126,8 @@ lista.
   avería. Variables: el código (E101…), la unidad con avería, el nombre de la
   bomba de calor.
 - Acción **Fijar la consigna de impulsión**: zona 1 o 2, temperatura en °C,
-  limitada por el manual (15 a 65 °C en calefacción, 5 a 25 °C en
-  refrigeración) y por la consigna de impulsión máxima de los ajustes.
+  limitada por el manual (15 a 65 °C en calefacción; en
+  refrigeración, 18 a 25 °C contra la condensación) y por la consigna de impulsión máxima de los ajustes.
   Devuelve la consigna aplicada.
 - Los demás valores (modo, consignas, modo silencioso, agua caliente…) son
   funciones de dispositivo: use los bloques habituales «Controlar un

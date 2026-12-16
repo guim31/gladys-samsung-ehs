@@ -29,6 +29,7 @@ import {
   DHW_MODE,
   INDOOR,
   SAMSUNG_MODE,
+  decodeRoomTemperature,
   decodeTemperature,
   errorCode,
   toSigned,
@@ -251,9 +252,9 @@ export function readingsOf(snapshot, config) {
   };
 
   set('mode', thermostatMode(at(INDOOR.POWER), at(INDOOR.MODE)));
-  set('room_setpoint', decodeTemperature(at(INDOOR.ROOM_SETPOINT)));
+  set('room_setpoint', decodeRoomTemperature(at(INDOOR.ROOM_SETPOINT)));
   set('water_setpoint', decodeTemperature(at(INDOOR.WATER_OUT_SETPOINT)));
-  set('room_temperature', decodeTemperature(at(INDOOR.ROOM_TEMP)));
+  set('room_temperature', decodeRoomTemperature(at(INDOOR.ROOM_TEMP)));
   set('flow_temperature', decodeTemperature(at(INDOOR.WATER_OUT_TEMP)));
   set('return_temperature', decodeTemperature(at(INDOOR.WATER_IN_TEMP)));
   if (module.defrost !== undefined) {
@@ -304,7 +305,7 @@ export function readingsOf(snapshot, config) {
     }
     if (config.zone2) {
       set('zone2_power', binary(at(INDOOR.ZONE2_POWER)));
-      set('zone2_room_setpoint', decodeTemperature(at(INDOOR.ZONE2_ROOM_SETPOINT)));
+      set('zone2_room_setpoint', decodeRoomTemperature(at(INDOOR.ZONE2_ROOM_SETPOINT)));
       set('zone2_water_setpoint', decodeTemperature(at(INDOOR.ZONE2_WATER_SETPOINT)));
     }
   }

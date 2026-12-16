@@ -23,7 +23,7 @@ import {
   faultsOf,
   readingsOf,
 } from './devices.js';
-import { EhsClient } from './ehs.js';
+import { EhsClient, FEATURE_CONFIRM_MS, SCENE_CONFIRM_MS } from './ehs.js';
 import { localize, pick } from './i18n.js';
 import { createIssueLog } from './issues.js';
 import {
@@ -31,7 +31,6 @@ import {
   DHW_MODE,
   INDOOR,
   SAMSUNG_MODE,
-  decodeTemperature,
   encodeTemperature,
   isReady,
   unitFamily,
@@ -166,16 +165,23 @@ export class EhsHub {
     if (!this.configured) {
       return;
     }
+    const { client } = this;
     let snapshot;
     try {
-      snapshot = await this.client.readSnapshot();
+      snapshot = await client.readSnapshot();
     } catch (err) {
+      if (this.client !== client) {
+        return; // reconfigured meanwhile: this read belongs to the old client
+      }
       this.issues.fail('read', `MIM-B19N module unreachable (${err.message})`);
       if (this.reachable !== false) {
         this.reachable = false;
         this.onChange();
       }
       await this.setStatus('unreachable', false, STATUS.unreachable);
+      return;
+    }
+    if (this.client !== client) {
       return;
     }
     this.issues.ok('read', 'MIM-B19N module answering again');
@@ -195,11 +201,17 @@ export class EhsHub {
     this.lastReadAt = this.now();
 
     if (!snapshot.ready) {
-      this.issues.fail(
-        'ready',
-        'The indoor unit is not ready (module tracking, or indoor unit number)',
-      );
-      await this.setStatus('notReady', false, STATUS.notReady);
+      if (snapshot.commError) {
+        // The module keeps the last values of a unit it lost: nothing published.
+        this.issues.fail('ready', 'The module lost the communication with the indoor unit');
+        await this.setStatus('moduleError', false, STATUS.moduleError);
+      } else {
+        this.issues.fail(
+          'ready',
+          'The indoor unit is not ready (module tracking, or indoor unit number)',
+        );
+        await this.setStatus('notReady', false, STATUS.notReady);
+      }
       if (becameReachable) {
         this.onChange();
       }
@@ -337,32 +349,47 @@ export class EhsHub {
   }
 
   /**
-   * Write one indoor register unless it already holds the value, and confirm.
+   * Write indoor registers, except those that already hold their value, and
+   * confirm them by reading back within `timeoutMs`.
+   * @param {Array<{ offset: number, word: number }>} writes
    * @throws ActionFailure when the module does not answer or the heat pump does not confirm
    */
-  async writeRegister(offset, word) {
-    let current;
+  async writeRegisters(writes, timeoutMs = FEATURE_CONFIRM_MS) {
+    const needed = [];
     try {
-      current = await this.client.readIndoor(offset);
+      for (const write of writes) {
+        if ((await this.client.readIndoor(write.offset)) !== write.word) {
+          needed.push(write);
+        }
+      }
     } catch {
       fail(WRITE_ERRORS.unreachable);
     }
-    if (current === word) {
-      logger.debug(`Register ${offset} already holds ${word}: nothing written`);
+    if (needed.length === 0) {
+      logger.debug('The heat pump already has the value: nothing written');
       return;
     }
     this.writes.push(this.now());
     let confirmed;
     try {
-      confirmed = await this.client.writeIndoor(offset, word);
+      confirmed = await this.client.writeIndoor(needed, { timeoutMs });
     } catch {
       fail(WRITE_ERRORS.unreachable);
     }
     if (!confirmed) {
-      logger.warn(`The heat pump did not confirm ${word} in register ${offset}`);
+      logger.warn(
+        `The heat pump did not confirm ${needed.map((w) => `${w.word} in register ${w.offset}`).join(', ')}`,
+      );
       fail(WRITE_ERRORS.notConfirmed);
     }
-    this.snapshot.indoor[offset] = word;
+    for (const { offset, word } of needed) {
+      this.snapshot.indoor[offset] = word;
+    }
+  }
+
+  /** One register, written and confirmed. */
+  writeRegister(offset, word, timeoutMs) {
+    return this.writeRegisters([{ offset, word }], timeoutMs);
   }
 
   /** Current Samsung mode, for the bounds that depend on it. */
@@ -400,7 +427,10 @@ export class EhsHub {
       fail(WRITE_ERRORS.unknownFeature);
     }
     this.checkCanWrite();
-    const number = typeof value === 'string' ? Number(value) : value;
+    const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+    if (typeof number !== 'number' || !Number.isFinite(number)) {
+      fail(WRITE_ERRORS.badValue, value);
+    }
     const written = await this.applyCommand(key, number);
     logger.info(`${key} set to ${number}`);
     this.readings[key] = written ?? number;
@@ -446,6 +476,7 @@ export class EhsHub {
         await this.writeRegister(INDOOR.DHW_MODE, samsung);
         this.lastDhwMode = samsung;
         this.readings.dhw_force = 0;
+        await this.publishReadings(['dhw_force']);
         return value;
       }
       case 'dhw_setpoint': {
@@ -476,24 +507,25 @@ export class EhsHub {
     }
   }
 
-  /** Off, heating or auto; cooling only from the Samsung controller. */
+  /**
+   * Off or heating. Cooling and auto (which can switch to cooling by itself)
+   * only from the Samsung controller.
+   */
   async setMode(value) {
     if (value === THERMOSTAT_MODE.OFF) {
       await this.writeRegister(INDOOR.POWER, 0);
       return value;
     }
-    if (value === THERMOSTAT_MODE.COOLING) {
+    if (value === THERMOSTAT_MODE.COOLING || value === THERMOSTAT_MODE.AUTO) {
       fail(WRITE_ERRORS.coolingRefused);
     }
-    const samsung = {
-      [THERMOSTAT_MODE.HEATING]: SAMSUNG_MODE.HEAT,
-      [THERMOSTAT_MODE.AUTO]: SAMSUNG_MODE.AUTO,
-    }[value];
-    if (samsung === undefined) {
+    if (value !== THERMOSTAT_MODE.HEATING) {
       fail(WRITE_ERRORS.badValue, value);
     }
-    await this.writeRegister(INDOOR.MODE, samsung);
-    await this.writeRegister(INDOOR.POWER, 1);
+    await this.writeRegisters([
+      { offset: INDOOR.MODE, word: SAMSUNG_MODE.HEAT },
+      { offset: INDOOR.POWER, word: 1 },
+    ]);
     return value;
   }
 
@@ -506,13 +538,16 @@ export class EhsHub {
     if (!this.isOurs(fields?.device)) {
       fail(WRITE_ERRORS.unknownDevice);
     }
-    const zone = String(fields.zone) === '2' ? 2 : 1;
+    const zone = { 1: 1, 2: 2 }[String(fields.zone)];
+    if (!zone) {
+      fail(WRITE_ERRORS.badValue, fields.zone);
+    }
     this.checkCanWrite();
     if (zone === 2) {
       this.checkZone2();
     }
     const bounds = this.coolingNow
-      ? BOUNDS.waterCool
+      ? BOUNDS.waterCoolSafe
       : {
           min: BOUNDS.waterHeat.min,
           max: Math.min(BOUNDS.waterHeat.max, this.config.max_water_setpoint),
@@ -521,6 +556,7 @@ export class EhsHub {
     await this.writeRegister(
       zone === 1 ? INDOOR.WATER_OUT_SETPOINT : INDOOR.ZONE2_WATER_SETPOINT,
       encodeTemperature(celsius),
+      SCENE_CONFIRM_MS,
     );
     logger.info(`Zone ${zone} flow setpoint set to ${celsius} °C`);
     const key = zone === 1 ? 'water_setpoint' : 'zone2_water_setpoint';
@@ -537,6 +573,10 @@ export class EhsHub {
     }
     try {
       const commStatus = await this.client.readIndoor(INDOOR.COMM_STATUS);
+      if ((commStatus & 1) === 0) {
+        // No unit at this index, or the module is still tracking.
+        fail(STATUS.notReady);
+      }
       const unitType = await this.client.readIndoor(INDOOR.UNIT_TYPE);
       const family = unitFamily(unitType);
       if (family === 'other') {
@@ -569,7 +609,6 @@ export class EhsHub {
       extras: extrasOf(this.snapshot),
       faults: faultsOf(this.snapshot) ?? [],
       lastReadAt: this.lastReadAt,
-      roomTemperature: decodeTemperature(this.snapshot.indoor[INDOOR.ROOM_TEMP]),
     };
   }
 

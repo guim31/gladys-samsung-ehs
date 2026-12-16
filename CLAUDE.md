@@ -288,14 +288,14 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
   bloc, à 6000 (extérieur : apparaissent à partir de 4) et 7000 (intérieur : à partir de l'offset 32).
   Ordre retenu = celui du tableau 3 : `0x8238, 0x8204` (fréquence compresseur, température extérieure)
   et `0x411E, 0x42D7, 0x42D6, 0x4087, 0x406C, 0x42E9, 0x42F1, 0x4067`. Le module les oublie à son
-  redémarrage : réécrits à chaque connexion TCP et quand l'unité redevient prête ; valeurs à 0 juste
+  redémarrage : réécrits quand l'unité redevient prête ou quand la relecture de 6000/7000 ne les montre plus (pas à chaque connexion TCP : la passerelle coupe les connexions inactives) ; valeurs à 0 juste
   après, ignorées 20 s. Un module qui refuse (exception) : valeurs mappées jamais publiées.
 - **Écriture** : écrire un registre de commande envoie un ordre à la PAC, et le registre ne change que
-  quand elle le confirme. Relecture une fois par seconde pendant 15 s ; pas confirmé = erreur, jamais
+  quand elle le confirme. Relecture deux fois par seconde dans le délai d'attente de Gladys (3,5 s pour une commande d'appareil, dont l'ack attend 5 s ; 15 s pour l'action de scène) ; pas confirmé = erreur, jamais
   renvoyé. Pas d'écriture si la valeur est déjà là. Budget : 20 commandes par 10 minutes.
 - **Sécurité chauffe** : consignes de départ jamais en fonctionnalité pilotable (plancher chauffant),
   seulement par l'action de scène bornée par `max_water_setpoint` (45 °C par défaut) ; le passage en
-  rafraîchissement est refusé (condensation). Consignes ambiantes en `thermostat/target-temperature`
+  rafraîchissement ou en auto est refusé (condensation), l'action de scène borne le départ à 18-25 °C en froid. Consignes ambiantes en `thermostat/target-temperature`
   16-30 °C (18-30 en froid), ECS 30-70 °C.
 - **Types Gladys** : `thermostat/mode` (0 arrêt, 1 chauffage, 2 froid, 3 auto = registres marche +
   mode), catégorie `water-heater` (publiée en 5.2.0, d'où `gladys_version >=5.2.0`) : Standard → auto

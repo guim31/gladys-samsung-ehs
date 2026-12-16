@@ -109,8 +109,9 @@ fest, sobald die Geräte hinzugefügt sind.
 - Ein Wert, den die Wärmepumpe schon hat, wird gar nicht gesendet, und mehr
   als 20 Befehle in 10 Minuten werden abgelehnt (eine Szene in einer Schleife
   endet dort).
-- **Kühlen** wird nur am Samsung-Bedienteil eingeschaltet: Es könnte an einer
-  Fußbodenheizung Kondenswasser bilden.
+- **Kühlen** und **Auto** (das selbst auf Kühlen wechseln kann) werden nur am
+  Samsung-Bedienteil eingestellt: Kühlen könnte an einer Fußbodenheizung
+  Kondenswasser bilden.
 - Die **Vorlauf-Sollwerte** sind nie ein Bedienelement des Dashboards oder ein
   Thermostat, das ein Sprachassistent erreichen könnte, und ändern sich nur
   über die Szenen-Aktion, unterhalb des höchsten Vorlauf-Sollwerts, den du
@@ -127,8 +128,8 @@ hat und ob sie bereit ist.
   Variablen: der Code (E101…), die betroffene Einheit, der Name der
   Wärmepumpe.
 - Aktion **Vorlauf-Sollwert setzen**: Zone 1 oder 2, Temperatur in °C,
-  begrenzt durch das Handbuch (15 bis 65 °C beim Heizen, 5 bis 25 °C beim
-  Kühlen) und durch den höchsten Vorlauf-Sollwert der Einstellungen. Als Ergebnis
+  begrenzt durch das Handbuch (15 bis 65 °C beim Heizen; beim Kühlen 18 bis
+  25 °C gegen Kondenswasser) und durch den höchsten Vorlauf-Sollwert der Einstellungen. Als Ergebnis
   liefert sie den gesetzten Sollwert.
 - Die anderen Werte (Modus, Sollwerte, Flüstermodus, Warmwasser…) sind
   Gerätefunktionen: Nutze die üblichen Blöcke „Gerät steuern“ und

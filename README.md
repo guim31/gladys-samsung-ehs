@@ -18,8 +18,8 @@ no cloud, no account.
 - **Hot water** device: on/off, mode (eco, standard, power), setpoint,
   temperature, heating in progress, forced heating, tank immersion heater.
 - Control within the bounds of the Samsung manual, every write **confirmed by
-  reading it back** and never repeated; cooling only from the Samsung
-  controller; flow setpoints only through a bounded scene action (underfloor
+  reading it back** and never repeated; cooling and auto only from the
+  Samsung controller; flow setpoints only through a bounded scene action (underfloor
   heating safety); a budget of 20 commands in 10 minutes stops scene loops.
 - A dashboard widget (temperatures, mode, compressor frequency, 3-way valve,
   water flow, defrost, faults, forced hot water button).
@@ -51,12 +51,14 @@ two devices from the Discovery tab. Wiring, gateway settings and every option:
 - The outdoor temperature, compressor frequency, zone 2, heaters, water flow
   and 3-way valve are not in that table: the integration maps them (table 3
   of the manual) by writing their NASA message numbers at 6000 and 7000 with
-  FC 16, on every connection and whenever the module finishes a new tracking.
+  FC 16, whenever the module finishes a new tracking or the mapping read back
+  is gone.
 - The container reads the module itself, every 30 seconds by default, and
   publishes only the values that changed (plus a heartbeat every 6 hours).
 - A written register is a command to the heat pump; the module shows the new
-  value once the heat pump reports it. The integration reads it back once a
-  second for 15 seconds, and reports a value never confirmed.
+  value once the heat pump reports it. The integration reads it back twice a
+  second, within the time Gladys waits (3.5 s for a device command, 15 s for
+  the scene action), and reports a value not confirmed; never sent again.
 
 ## Limitations
 

@@ -82,6 +82,10 @@ export function createPoller({ gladys, hub, timers = true, onDeviceRead, periodM
     async restart() {
       stopped = false;
       schedule();
+      // A read started before (with the previous configuration) is not this one.
+      if (inFlight) {
+        await inFlight.catch(() => {});
+      }
       await cycle();
     },
 

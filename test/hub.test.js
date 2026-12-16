@@ -84,22 +84,27 @@ test('only the changes are published, and nothing for a device not added', async
   assert.equal(world.state('flow_temperature'), 36.1);
 });
 
-test('mode: off, heating and auto write on/off and mode; cooling is refused', async (t) => {
+test('mode: off and heating write on/off and mode; cooling and auto are refused', async (t) => {
   const world = await createWorld();
   t.after(() => world.stop());
   assert.deepEqual(await world.setValue('mode', 0), { success: true });
   assert.equal(world.mim.state.indoor[INDOOR.POWER], 0);
   assert.equal(world.state('mode'), 0);
 
-  assert.deepEqual(await world.setValue('mode', 3), { success: true });
-  assert.equal(world.mim.state.indoor[INDOOR.MODE], 0);
+  assert.deepEqual(await world.setValue('mode', 1), { success: true });
+  assert.equal(world.mim.state.indoor[INDOOR.MODE], 4);
   assert.equal(world.mim.state.indoor[INDOOR.POWER], 1);
-  assert.equal(world.state('mode'), 3);
+  assert.equal(world.state('mode'), 1);
+
+  const auto = await world.setValue('mode', 3);
+  assert.equal(auto.success, false);
+  assert.match(auto.error.fr, /auto/);
+  assert.equal(world.mim.state.indoor[INDOOR.MODE], 4, 'nothing written');
 
   const cooling = await world.setValue('mode', 2);
   assert.equal(cooling.success, false);
   assert.match(cooling.error.fr, /rafraîchissement/);
-  assert.equal(world.mim.state.indoor[INDOOR.MODE], 0, 'nothing written');
+  assert.equal(world.mim.state.indoor[INDOOR.MODE], 4, 'nothing written');
 
   const bad = await world.setValue('mode', 7);
   assert.equal(bad.success, false);
@@ -172,9 +177,9 @@ test('a command the heat pump does not confirm is an error, never retried', asyn
   world.mim.state.refuse.add(INDOOR.AWAY);
   const ack = await world.setValue('away', 1);
   assert.equal(ack.success, false);
-  assert.match(ack.error.fr, /pas confirmé/);
+  assert.match(ack.error.fr, /pas encore confirmé/);
   assert.equal(world.mim.state.commands.length, 1);
-  assert.ok(world.sleeps.length >= 10, 'read back for a while');
+  assert.ok(world.sleeps.length >= 5, 'read back for a while');
   await world.cycle();
   assert.equal(world.mim.state.commands.length, 1, 'the cycle writes nothing');
 });

@@ -6,14 +6,16 @@
 //   6000 (outdoor) and 7000 (indoor), all at once with FC 16, so that the
 //   outdoor temperature, the compressor, zone 2, the heaters and the 3-way
 //   valve show in the registers. The module forgets them when it restarts:
-//   they are written again on every new TCP connection and whenever the
-//   indoor unit becomes ready again (the module just finished its tracking).
+//   they are written again whenever the indoor unit becomes ready again (the
+//   module just finished its tracking), or when the mapping registers read
+//   back differ (a restart between two reads).
 //   A mapped register holds 0 until the module received the value from the
 //   heat pump: its values are ignored for MAPPING_SETTLE_MS after a mapping.
 // - Writes: a holding register written is a command sent to the heat pump,
 //   and the register only changes once the heat pump reports the new value.
-//   So a write is followed by reads of the same register, once a second, up
-//   to CONFIRM_TIMEOUT_MS; a value never confirmed is reported, never sent
+//   So a write is followed by reads of the same register, twice a second,
+//   within the time Gladys waits for the answer (3.5 s for a device command,
+//   15 s for a scene action); a value not confirmed is reported, never sent
 //   again (no write loop).
 // -----------------------------------------------------------------------------
 
@@ -33,15 +35,20 @@ import {
 } from './registers.js';
 
 export const MAPPING_SETTLE_MS = 20_000;
-export const CONFIRM_TIMEOUT_MS = 15_000;
-export const CONFIRM_INTERVAL_MS = 1000;
+/** Gladys waits 5 s for the ack of a device command: confirm within 3.5 s. */
+export const FEATURE_CONFIRM_MS = 3500;
+/** A scene action has 30 s (its timeout_seconds). */
+export const SCENE_CONFIRM_MS = 15_000;
+export const CONFIRM_INTERVAL_MS = 500;
 
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The points read in every cycle: the module's (address 3, the write-only
- * buzzer, is skipped, never spanned) and the indoor unit's, read as one block
- * (every address of the block is defined by the manual).
+ * buzzer, is skipped, never spanned) and the indoor unit's, read as one block:
+ * every address of the block is defined by the manual (offset 7, a write-only
+ * "clear filter alarm", included); a module refusing the block makes the
+ * reader split it, point by point.
  */
 function readPoints(indoorUnit) {
   const base = indoorBase(indoorUnit);
@@ -94,6 +101,8 @@ export class EhsClient {
     /** Mapping state: undefined = to write, true = written, false = refused by the module. */
     this.mapping = { outdoor: undefined, indoor: undefined, at: 0 };
     this.wasReady = false;
+    /** Whether the module serves the mapping registers back (undefined: not tried yet). */
+    this.mappingReadable = undefined;
   }
 
   /** Forget the mapping: it is written again before the next read. */
@@ -128,17 +137,45 @@ export class EhsClient {
   }
 
   /**
+   * Whether the module forgot the mapping (it restarted between two reads,
+   * on the same TCP connection): the mapping registers read back differ.
+   * A module that does not serve them is only remapped on the ready edge.
+   */
+  async mappingLost() {
+    if (this.mappingReadable === false) {
+      return false;
+    }
+    const differs = async (enabled, address, messages) => {
+      if (!enabled) {
+        return false;
+      }
+      const words = await this.connection.read(this.unitId, 'holding', address, messages.length);
+      return words.some((word, i) => word !== messages[i]);
+    };
+    try {
+      const lost =
+        (await differs(this.mapping.outdoor, OUTDOOR_MAP_ADDRESS, OUTDOOR_MESSAGES)) ||
+        (await differs(this.mapping.indoor, INDOOR_MAP_ADDRESS, INDOOR_MESSAGES));
+      this.mappingReadable = true;
+      return lost;
+    } catch (err) {
+      if (err instanceof ModbusException) {
+        this.mappingReadable = false;
+        return false;
+      }
+      throw err;
+    }
+  }
+
+  /**
    * Read everything once.
-   * @returns {Promise<{ module, indoor: number[], ready: boolean, commStatus, unitType,
-   *   mappedOutdoor: boolean, mappedIndoor: boolean, mappingWritten: boolean }>}
+   * @returns {Promise<{ module, indoor: number[], ready: boolean, commError: boolean,
+   *   commStatus, unitType, mappedOutdoor: boolean, mappedIndoor: boolean,
+   *   mappingWritten: boolean }>}
    * @throws when the gateway or the module does not answer
    */
   async readSnapshot() {
     let mappingWritten = false;
-    if (!this.connection.isOpen) {
-      // A new TCP connection: the gateway or the module may have restarted.
-      this.invalidateMapping();
-    }
     if (this.mapping.outdoor === undefined) {
       await this.writeMapping();
       mappingWritten = true;
@@ -148,16 +185,24 @@ export class EhsClient {
       const value = results.get(id);
       return Array.isArray(value) ? value[0] : undefined;
     };
-    let commStatus = word(`i${INDOOR.COMM_STATUS}`);
-    let ready = commStatus !== undefined && isReady(commStatus);
-    if (ready && !this.wasReady && !mappingWritten) {
-      // The module just finished its tracking (it restarted): map again.
+    const status = () => {
+      const commStatus = word(`i${INDOOR.COMM_STATUS}`);
+      const commError = commStatus !== undefined && (commStatus & 0b1000) !== 0;
+      return {
+        commStatus,
+        commError,
+        ready: commStatus !== undefined && isReady(commStatus) && !commError,
+      };
+    };
+    let current = status();
+    if (current.ready && !mappingWritten && (!this.wasReady || (await this.mappingLost()))) {
+      // The module restarted (new tracking, or the mapping read back is gone): map again.
       await this.writeMapping();
       mappingWritten = true;
       results = await this.readAll();
-      commStatus = word(`i${INDOOR.COMM_STATUS}`);
-      ready = commStatus !== undefined && isReady(commStatus);
+      current = status();
     }
+    const { commStatus, commError, ready } = current;
     this.wasReady = ready;
 
     const settled = this.now() - this.mapping.at >= MAPPING_SETTLE_MS;
@@ -175,6 +220,7 @@ export class EhsClient {
       },
       indoor: ready ? indoor : [],
       commStatus,
+      commError,
       unitType: word(`i${INDOOR.UNIT_TYPE}`),
       ready,
       mappedOutdoor: ready && this.mapping.outdoor === true && settled,
@@ -198,17 +244,28 @@ export class EhsClient {
   }
 
   /**
-   * Write one indoor register and wait until the heat pump reports the value.
-   * @param {number} offset from the indoor block
-   * @param {number} word
-   * @returns {Promise<boolean>} true once read back, false if never confirmed
+   * Write indoor registers (one FC 6 each, in order) and wait until the heat
+   * pump reports every value. Never written twice.
+   * @param {Array<{ offset: number, word: number }>} writes
+   * @param {object} [options]
+   * @param {number} [options.timeoutMs] how long to read back
+   * @returns {Promise<boolean>} true once all read back, false if not confirmed in time
    */
-  async writeIndoor(offset, word, { timeoutMs = CONFIRM_TIMEOUT_MS } = {}) {
-    await this.connection.writeRegisters(this.unitId, this.base + offset, [word]);
-    const attempts = Math.max(1, Math.ceil(timeoutMs / CONFIRM_INTERVAL_MS));
+  async writeIndoor(writes, { timeoutMs = SCENE_CONFIRM_MS } = {}) {
+    for (const { offset, word } of writes) {
+      await this.connection.writeRegisters(this.unitId, this.base + offset, [word]);
+    }
+    const attempts = Math.max(1, Math.floor(timeoutMs / CONFIRM_INTERVAL_MS));
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       await this.sleep(CONFIRM_INTERVAL_MS);
-      if ((await this.readIndoor(offset)) === word) {
+      let confirmed = true;
+      for (const { offset, word } of writes) {
+        if ((await this.readIndoor(offset)) !== word) {
+          confirmed = false;
+          break;
+        }
+      }
+      if (confirmed) {
         return true;
       }
     }

@@ -212,10 +212,10 @@ export const WRITE_ERRORS = {
     es: (value, min, max) => `${value} °C rechazado: el rango permitido va de ${min} a ${max} °C.`,
   },
   coolingRefused: {
-    en: 'Cooling is only switched on from the Samsung controller (risk of condensation on underfloor heating).',
-    fr: "Le rafraîchissement ne s'active que depuis la commande Samsung (risque de condensation sur un plancher chauffant).",
-    de: 'Kühlen wird nur am Samsung-Bedienteil eingeschaltet (Kondensationsgefahr bei Fußbodenheizung).',
-    es: 'La refrigeración solo se activa desde el mando Samsung (riesgo de condensación en un suelo radiante).',
+    en: 'Cooling and auto (which may switch to cooling) are only set from the Samsung controller (condensation on underfloor heating).',
+    fr: "Le rafraîchissement et le mode auto (qui peut passer en rafraîchissement) ne se règlent que depuis la commande Samsung (condensation d'un plancher chauffant).",
+    de: 'Kühlen und Auto (das selbst auf Kühlen wechseln kann) werden nur am Samsung-Bedienteil eingestellt (Kondenswasser an einer Fußbodenheizung).',
+    es: 'La refrigeración y el modo auto (que puede pasar a refrigeración) solo se ajustan desde el mando Samsung (condensación en un suelo radiante).',
   },
   zone2Off: {
     en: 'Zone 2 is not enabled in the integration settings.',
@@ -224,10 +224,10 @@ export const WRITE_ERRORS = {
     es: 'La zona 2 no está activada en los ajustes de la integración.',
   },
   notConfirmed: {
-    en: 'The heat pump did not confirm the change: it may refuse it (installer settings, mode). Nothing is sent again.',
-    fr: "La PAC n'a pas confirmé le changement : elle peut le refuser (réglages installateur, mode). Rien n'est renvoyé.",
-    de: 'Die Wärmepumpe hat die Änderung nicht bestätigt, vielleicht lehnt die Pumpe sie ab (Installateur-Einstellungen, Modus). Nichts wird erneut gesendet.',
-    es: 'La bomba de calor no confirmó el cambio: puede rechazarlo (ajustes del instalador, modo). No se reenvía nada.',
+    en: 'Sent, but the heat pump has not confirmed it yet: it may refuse it (installer settings, mode). The next read shows the real value; nothing is sent again.',
+    fr: "Envoyé, mais la PAC ne l'a pas encore confirmé : elle peut le refuser (réglages installateur, mode). La prochaine lecture montre la vraie valeur ; rien n'est renvoyé.",
+    de: 'Gesendet, aber die Wärmepumpe hat es noch nicht bestätigt, vielleicht lehnt die Pumpe es ab (Installateur-Einstellungen, Modus). Die nächste Abfrage zeigt den echten Wert; nichts wird erneut gesendet.',
+    es: 'Enviado, pero la bomba de calor aún no lo ha confirmado: puede rechazarlo (ajustes del instalador, modo). La próxima lectura muestra el valor real; no se reenvía nada.',
   },
   tooMany: {
     en: 'Too many commands in a short time (a scene loop?): this one is refused, wait a few minutes.',

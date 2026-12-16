@@ -78,13 +78,19 @@ test('the indoor block of another indoor unit', async (t) => {
   assert.ok(server.requests.some((r) => r.address === 150));
 });
 
-test('a new connection maps again (the gateway or the module restarted)', async (t) => {
-  const { client, server } = await setup(t);
+test('a new connection alone does not map again; a forgotten mapping does', async (t) => {
+  const { client, mim, server } = await setup(t);
   await client.readSnapshot();
   server.dropConnections();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  const snapshot = await client.readSnapshot();
-  assert.equal(snapshot.mappingWritten, true);
+  const reconnected = await client.readSnapshot();
+  assert.equal(reconnected.mappingWritten, false, 'the module kept its mapping');
+  // The module restarted and tracked again between two reads: the mapping
+  // read back is gone.
+  mim.restart();
+  mim.track();
+  const after = await client.readSnapshot();
+  assert.equal(after.mappingWritten, true);
   assert.equal(server.writes.filter((w) => w.address === 6000).length, 2);
 });
 
@@ -119,7 +125,7 @@ test('a write is confirmed by reading back, after the heat pump applied it', asy
   const { client, mim } = await setup(t);
   await client.readSnapshot();
   mim.state.applyAfterReads = 3;
-  assert.equal(await client.writeIndoor(INDOOR.DHW_SETPOINT, 500), true);
+  assert.equal(await client.writeIndoor([{ offset: INDOOR.DHW_SETPOINT, word: 500 }]), true);
   assert.deepEqual(mim.state.commands, [{ offset: INDOOR.DHW_SETPOINT, word: 500 }]);
   assert.equal(mim.state.indoor[INDOOR.DHW_SETPOINT], 500);
 });
@@ -128,7 +134,7 @@ test('a write the heat pump ignores is reported, and sent once only', async (t) 
   const { client, mim } = await setup(t);
   await client.readSnapshot();
   mim.state.refuse.add(INDOOR.QUIET);
-  assert.equal(await client.writeIndoor(INDOOR.QUIET, 1), false);
+  assert.equal(await client.writeIndoor([{ offset: INDOOR.QUIET, word: 1 }]), false);
   assert.equal(mim.state.commands.length, 1);
 });
 
